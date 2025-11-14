@@ -1,0 +1,203 @@
+import java.io.*;
+import java.util.*;
+
+// ------------------- MODEL CLASS -------------------
+class Query {
+    private int queryId;
+    private String customerName;
+    private String email;
+    private String message;
+    private String status;
+
+    public Query(int queryId, String customerName, String email, String message) {
+        this.queryId = queryId;
+        this.customerName = customerName;
+        this.email = email;
+        this.message = message;
+        this.status = "Pending";
+    }
+
+    public int getQueryId() { return queryId; }
+    public String getCustomerName() { return customerName; }
+    public String getEmail() { return email; }
+    public String getMessage() { return message; }
+    public String getStatus() { return status; }
+
+    public void setStatus(String status) { this.status = status; }
+
+    @Override
+    public String toString() {
+        return queryId + "|" + customerName + "|" + email + "|" + message + "|" + status;
+    }
+
+    public static Query fromString(String data) {
+        String parts[] = data.split("\\|");
+        Query q = new Query(Integer.parseInt(parts[0]), parts[1], parts[2], parts[3]);
+        q.setStatus(parts[4]);
+        return q;
+    }
+}
+
+// ------------------- INTERFACE -------------------
+interface DataStorage {
+    void save(List<Query> queries) throws Exception;
+    List<Query> load() throws Exception;
+}
+
+// ------------------- FILE STORAGE -------------------
+class FileStorage implements DataStorage {
+    private String filename;
+
+    public FileStorage(String filename) {
+        this.filename = filename;
+    }
+
+    @Override
+    public void save(List<Query> queries) throws Exception {
+        PrintWriter pw = new PrintWriter(new FileWriter(filename));
+        for (Query q : queries) {
+            pw.println(q.toString());
+        }
+        pw.close();
+    }
+
+    @Override
+    public List<Query> load() throws Exception {
+        List<Query> list = new ArrayList<>();
+        File file = new File(filename);
+
+        if (!file.exists()) return list;
+
+        BufferedReader br = new BufferedReader(new FileReader(filename));
+        String line;
+        while ((line = br.readLine()) != null) {
+            list.add(Query.fromString(line));
+        }
+        br.close();
+        return list;
+    }
+}
+
+// ------------------- MANAGER CLASS -------------------
+class QueryManager {
+    private List<Query> queries = new ArrayList<>();
+    private DataStorage storage;
+
+    public QueryManager(DataStorage storage) {
+        this.storage = storage;
+        try {
+            queries = storage.load();
+        } catch (Exception e) {
+            System.out.println("Error loading file.");
+        }
+    }
+
+    public void addQuery() {
+        Scanner sc = new Scanner(System.in);
+
+        System.out.print("Enter Customer Name: ");
+        String name = sc.nextLine();
+
+        System.out.print("Enter Email: ");
+        String email = sc.nextLine();
+
+        System.out.print("Enter Query Message: ");
+        String message = sc.nextLine();
+
+        int id = queries.size() + 1;
+        Query q = new Query(id, name, email, message);
+        queries.add(q);
+        saveFile();
+        System.out.println("Query Added Successfully! Query ID: " + id);
+    }
+
+    public void viewQueries() {
+        if (queries.isEmpty()) {
+            System.out.println("No queries found.");
+            return;
+        }
+        System.out.println("\n====== ALL QUERIES ======");
+        for (Query q : queries) {
+            System.out.println(q.toString());
+        }
+    }
+
+    public void searchQuery() {
+        Scanner sc = new Scanner(System.in);
+        System.out.print("Enter Query ID to Search: ");
+        int id = sc.nextInt();
+
+        for (Query q : queries) {
+            if (q.getQueryId() == id) {
+                System.out.println("Query Found:");
+                System.out.println(q.toString());
+                return;
+            }
+        }
+        System.out.println("Query ID not found.");
+    }
+
+    public void updateStatus() {
+        Scanner sc = new Scanner(System.in);
+        System.out.print("Enter Query ID to Update: ");
+        int id = sc.nextInt();
+        sc.nextLine();
+
+        for (Query q : queries) {
+            if (q.getQueryId() == id) {
+                System.out.print("Enter New Status (Pending/Resolved): ");
+                String status = sc.nextLine();
+                q.setStatus(status);
+                saveFile();
+                System.out.println("Status Updated!");
+                return;
+            }
+        }
+        System.out.println("Query not found.");
+    }
+
+    public void saveFile() {
+        try {
+            storage.save(queries);
+        } catch (Exception e) {
+            System.out.println("Error saving data.");
+        }
+    }
+}
+
+// ------------------- MAIN APPLICATION -------------------
+public class MiniCRM {
+    public static void main(String[] args) {
+
+        QueryManager manager = new QueryManager(new FileStorage("queries.txt"));
+        Scanner sc = new Scanner(System.in);
+        int choice;
+
+        while (true) {
+            System.out.println("\n===== MINI CRM – CUSTOMER QUERY MANAGER =====");
+            System.out.println("1. Add Query");
+            System.out.println("2. View All Queries");
+            System.out.println("3. Search Query");
+            System.out.println("4. Update Status");
+            System.out.println("5. Exit");
+            System.out.print("Enter Your Choice: ");
+
+            choice = sc.nextInt();
+            sc.nextLine();
+
+            switch (choice) {
+                case 1 -> manager.addQuery();
+                case 2 -> manager.viewQueries();
+                case 3 -> manager.searchQuery();
+                case 4 -> manager.updateStatus();
+                case 5 -> {
+                    System.out.println("Exiting CRM. Thank you!");
+                    return;
+                }
+                default -> System.out.println("Invalid choice.");
+            }
+        }
+    }
+}
+
+
